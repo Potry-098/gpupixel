@@ -12,21 +12,22 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build GPUPixel iOS library via CMake
+      - name: Download official iOS framework
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cmake -B build-ios -G Xcode \
-            -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
-            -DBUILD_SHARED_LIBS=OFF
-          cmake --build build-ios --config Release -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+          gh release download -R pixpark/gpupixel -p "gpupixel_ios_arm64.zip"
+          unzip -q gpupixel_ios_arm64.zip -d ios_fw
+          FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
+          mkdir -p demo/ios/libs output/ios
+          cp -R "$FW_PATH" demo/ios/
+          cp -R "$FW_PATH" demo/ios/libs/
+          cp -R "$FW_PATH" output/ios/
 
-      - name: Locate and build iOS demo Xcode project
+      - name: Build iOS Demo App
         run: |
           PROJ=$(find demo -name "*.xcodeproj" | grep -i "ios" | head -n 1)
-          echo "Found Xcode project: $PROJ"
-          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{getline; print $1; exit}')
-          echo "Building scheme: $SCHEME"
+          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print $0; exit}')
           xcodebuild \
             -project "$PROJ" \
             -scheme "$SCHEME" \
@@ -34,6 +35,7 @@ jobs:
             -sdk iphoneos \
             -arch arm64 \
             -derivedDataPath build-demo \
+            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/demo/ios/libs $(pwd)/output/ios \$(inherited)" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -42,7 +44,6 @@ jobs:
       - name: Package .app into unsigned .ipa
         run: |
           APP_PATH=$(find build-demo -name "*.app" | head -n 1)
-          echo "Packaging: $APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r GPUPixel-iOS-unsigned.ipa Payload

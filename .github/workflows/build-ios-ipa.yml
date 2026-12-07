@@ -12,31 +12,24 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download and place GPUPixel iOS framework
+      - name: Download v1.3.1 iOS framework from pixpark/gpupixel
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fL -o gpupixel_ios_arm64.zip "https://sourceforge.net"
+          gh release download v1.3.1 -R pixpark/gpupixel -p "gpupixel_ios_arm64.zip"
           unzip -q gpupixel_ios_arm64.zip -d ios_fw
           FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
-          echo "Framework extracted at: $FW_PATH"
-          
-          # Place framework in all standard locations expected by demo/ios
-          mkdir -p demo/ios demo/ios/libs output/ios out/lib
+          echo "Found framework: $FW_PATH"
+          mkdir -p demo/ios out/lib
           cp -R "$FW_PATH" demo/ios/
-          cp -R "$FW_PATH" demo/ios/libs/
-          cp -R "$FW_PATH" output/ios/
           cp -R "$FW_PATH" out/lib/
 
-      - name: Build iOS Demo App
+      - name: Build PixDemo iOS App
         run: |
           PROJ=$(find demo/ios -maxdepth 2 -name "*.xcodeproj" | head -n 1)
-          echo "Using Xcode project: $PROJ"
-          
-          # Print referenced framework paths inside project.pbxproj for verification
-          grep -i "gpupixel.framework" "$PROJ/project.pbxproj" || true
-          
+          echo "Found Xcode project: $PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print $0; exit}')
           echo "Building scheme: $SCHEME"
-          
           xcodebuild \
             -project "$PROJ" \
             -scheme "$SCHEME" \
@@ -44,7 +37,7 @@ jobs:
             -sdk iphoneos \
             -arch arm64 \
             -derivedDataPath build-demo \
-            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/demo/ios/libs $(pwd)/output/ios \$(inherited)" \
+            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/out/lib \$(inherited)" \
             HEADER_SEARCH_PATHS="$(pwd)/include $(pwd)/demo/ios/gpupixel.framework/Headers \$(inherited)" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \

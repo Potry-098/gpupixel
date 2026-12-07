@@ -12,12 +12,14 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download official iOS framework
+      - name: Inspect demo structure & download iOS framework
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          find demo script -maxdepth 3
           gh release download -R pixpark/gpupixel -p "gpupixel_ios_arm64.zip"
           unzip -q gpupixel_ios_arm64.zip -d ios_fw
+          find ios_fw -maxdepth 3
           FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
           mkdir -p demo/ios/libs output/ios
           cp -R "$FW_PATH" demo/ios/
@@ -27,6 +29,8 @@ jobs:
       - name: Build iOS Demo App
         run: |
           PROJ=$(find demo -name "*.xcodeproj" | grep -i "ios" | head -n 1)
+          echo "Using project: $PROJ"
+          xcodebuild -list -project "$PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print $0; exit}')
           xcodebuild \
             -project "$PROJ" \
@@ -36,6 +40,7 @@ jobs:
             -arch arm64 \
             -derivedDataPath build-demo \
             FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/demo/ios/libs $(pwd)/output/ios \$(inherited)" \
+            HEADER_SEARCH_PATHS="$(pwd)/include $(pwd)/demo/ios/gpupixel.framework/Headers \$(inherited)" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \

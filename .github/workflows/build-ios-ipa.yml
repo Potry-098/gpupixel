@@ -12,30 +12,26 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download official iOS framework via GitHub CLI
+      - name: Inspect demo structure & download iOS framework
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download -R pixpark/gpupixel -p "*ios*.zip"
-          ls -la
-          unzip -q *ios*.zip -d ios_fw
+          find demo script -maxdepth 3
+          gh release download -R pixpark/gpupixel -p "gpupixel_ios_arm64.zip"
+          unzip -q gpupixel_ios_arm64.zip -d ios_fw
           find ios_fw -maxdepth 3
           FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
-          echo "Framework found at: $FW_PATH"
-          ls -la demo/ios
+          mkdir -p demo/ios/libs output/ios
           cp -R "$FW_PATH" demo/ios/
-          mkdir -p out/lib output/ios demo/ios/libs
-          cp -R "$FW_PATH" out/lib/
-          cp -R "$FW_PATH" output/ios/
           cp -R "$FW_PATH" demo/ios/libs/
+          cp -R "$FW_PATH" output/ios/
 
-      - name: Build demo/ios Xcode project
+      - name: Build iOS Demo App
         run: |
-          PROJ=$(find demo/ios -maxdepth 2 -name "*.xcodeproj" | head -n 1)
-          echo "Found Xcode project: $PROJ"
+          PROJ=$(find demo -name "*.xcodeproj" | grep -i "ios" | head -n 1)
+          echo "Using project: $PROJ"
           xcodebuild -list -project "$PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print $0; exit}')
-          echo "Building scheme: $SCHEME"
           xcodebuild \
             -project "$PROJ" \
             -scheme "$SCHEME" \
@@ -43,7 +39,7 @@ jobs:
             -sdk iphoneos \
             -arch arm64 \
             -derivedDataPath build-demo \
-            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/demo/ios/libs \$(inherited)" \
+            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/demo/ios/libs $(pwd)/output/ios \$(inherited)" \
             HEADER_SEARCH_PATHS="$(pwd)/include $(pwd)/demo/ios/gpupixel.framework/Headers \$(inherited)" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
@@ -53,7 +49,6 @@ jobs:
       - name: Package .app into unsigned .ipa
         run: |
           APP_PATH=$(find build-demo -name "*.app" | head -n 1)
-          echo "Packaging: $APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r GPUPixel-iOS-unsigned.ipa Payload

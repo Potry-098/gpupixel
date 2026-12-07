@@ -1,3 +1,4 @@
+yaml
 name: Build GPUPixel iOS IPA
 
 on:
@@ -12,10 +13,14 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download and place official iOS framework
+      - name: Download official iOS framework via GitHub CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -L -o gpupixel_ios_arm64.zip "https://github.com"
-          unzip -q gpupixel_ios_arm64.zip -d ios_fw
+          gh release download -R pixpark/gpupixel -p "*ios*.zip"
+          ls -la
+          unzip -q *ios*.zip -d ios_fw
+          find ios_fw -maxdepth 3
           FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
           echo "Framework found at: $FW_PATH"
           ls -la demo/ios

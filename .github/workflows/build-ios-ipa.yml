@@ -20,9 +20,9 @@ jobs:
           unzip -q gpupixel_ios_arm64.zip -d ios_fw
           FW_PATH=$(find ios_fw -name "gpupixel.framework" | head -n 1)
           echo "Found framework: $FW_PATH"
-          mkdir -p demo/ios out/lib
+          mkdir -p demo/ios output/lib
           cp -R "$FW_PATH" demo/ios/
-          cp -R "$FW_PATH" out/lib/
+          cp -R "$FW_PATH" output/lib/
 
       - name: Build PixDemo iOS App
         run: |
@@ -37,7 +37,7 @@ jobs:
             -sdk iphoneos \
             -arch arm64 \
             -derivedDataPath build-demo \
-            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/out/lib \$(inherited)" \
+            FRAMEWORK_SEARCH_PATHS="$(pwd)/demo/ios $(pwd)/output/lib \$(inherited)" \
             HEADER_SEARCH_PATHS="$(pwd)/include $(pwd)/demo/ios/gpupixel.framework/Headers \$(inherited)" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
